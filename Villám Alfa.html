@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Villám Alfa</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0b1120;
+            color: #f8fafc;
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .font-game {
+            font-family: 'Chakra Petch', sans-serif;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+        .game-btn {
+            transition: transform 0.08s ease, filter 0.15s ease;
+        }
+        .game-btn:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body class="w-screen h-screen flex items-center justify-center bg-slate-950">
+
+    <!-- Fő játékkonténer -->
+    <div id="game-container" class="relative w-full max-w-md h-full sm:h-[92vh] sm:max-h-[820px] sm:rounded-3xl overflow-hidden shadow-2xl border-0 sm:border-4 border-slate-700 bg-slate-900">
+        
+        <!-- Játékvászon -->
+        <canvas id="gameCanvas" class="w-full h-full"></canvas>
+
+        <!-- Felső HUD sáv -->
+        <div class="absolute top-0 left-0 right-0 z-20 p-3 flex items-start justify-between pointer-events-none">
+            <!-- Bal oldal: Rekord és Pontszám -->
+            <div class="flex flex-col gap-1.5">
+                <div class="bg-slate-900/85 backdrop-blur-md border border-slate-600/60 px-3 py-1 rounded-xl shadow-lg flex items-center gap-2">
+                    <span class="text-amber-400 text-sm">🏆</span>
+                    <span class="text-[11px] text-slate-300 uppercase tracking-wider font-semibold">Rekord</span>
+                    <span id="hud-highscore" class="font-game text-amber-400 font-bold text-base">0</span>
+                </div>
+                <div class="bg-slate-900/85 backdrop-blur-md border border-slate-600/60 px-3 py-1 rounded-xl shadow-lg flex items-center gap-2">
+                    <span class="text-sky-400 text-sm">⚡</span>
+                    <span id="hud-score" class="font-game text-white font-bold text-xl leading-none">0</span>
+                    <span class="text-xs text-slate-400">pt</span>
+                </div>
+            </div>
+
+            <!-- Jobb oldal: Üzemanyag és Hang kapcsoló -->
+            <div class="flex items-start gap-2">
+                <div class="bg-slate-900/85 backdrop-blur-md border border-slate-600/60 px-2.5 py-1.5 rounded-xl shadow-lg flex flex-col items-end">
+                    <span class="text-[10px] font-bold text-emerald-400 mb-1 tracking-wide">⛽ ÜZEMANYAG</span>
+                    <div class="w-20 h-2.5 bg-slate-700 rounded-full overflow-hidden border border-slate-600">
+                        <div id="hud-fuel" class="h-full bg-gradient-to-r from-red-500 via-amber-400 to-emerald-400 transition-all duration-150" style="width: 100%;"></div>
+                    </div>
+                </div>
+                <button id="btn-sound" type="button" aria-label="Hang ki és bekapcsolása" class="game-btn pointer-events-auto relative z-30 w-11 h-11 rounded-xl bg-slate-900/90 border border-slate-500/70 text-white flex items-center justify-center shadow-lg cursor-pointer">
+                    <span id="sound-icon" class="text-lg">🔊</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Sebességmérő (bal alul) -->
+        <div class="absolute bottom-24 sm:bottom-5 left-3 z-20 pointer-events-none">
+            <div class="bg-slate-900/80 border border-slate-600/50 px-3 py-1 rounded-xl flex items-baseline gap-1 shadow-md">
+                <span id="hud-speed" class="font-game text-lg font-bold text-sky-400">60</span>
+                <span class="text-[10px] text-slate-300 font-semibold">KM/H</span>
+            </div>
+        </div>
+
+        <!-- Mobil érintőgombok (alul) -->
+        <div id="touch-controls" class="absolute bottom-4 left-0 right-0 z-20 px-5 flex justify-between items-center pointer-events-none">
+            <button id="btn-left" type="button" aria-label="Balra sávváltás" class="game-btn pointer-events-auto w-16 h-16 rounded-2xl bg-slate-900/80 border-2 border-slate-400/60 text-white text-2xl font-bold shadow-xl flex items-center justify-center active:bg-amber-500/80 active:border-amber-300 cursor-pointer">
+                ◀
+            </button>
+            <button id="btn-right" type="button" aria-label="Jobbra sávváltás" class="game-btn pointer-events-auto w-16 h-16 rounded-2xl bg-slate-900/80 border-2 border-slate-400/60 text-white text-2xl font-bold shadow-xl flex items-center justify-center active:bg-amber-500/80 active:border-amber-300 cursor-pointer">
+                ▶
+            </button>
+        </div>
+
+        <!-- KEZDŐKÉPERNYŐ -->
+        <div id="screen-start" class="absolute inset-0 z-40 bg-slate-950/85 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center pointer-events-auto">
+            <div class="mb-4 w-20 h-20 rounded-2xl bg-gradient-to-br from-stone-500 to-stone-700 flex items-center justify-center shadow-lg border-2 border-stone-300/60">
+                <span class="text-4xl">🚗</span>
+            </div>
+            <h1 class="font-game text-4xl sm:text-5xl font-bold tracking-wider text-white mb-2 drop-shadow-md">
+                Villám <span class="text-amber-400">Alfa</span>
+            </h1>
+            <p class="text-slate-300 text-sm max-w-xs mb-5 leading-relaxed">
+                Száguldj a metál szürkésbarna <span class="text-stone-200 font-semibold">Alfa Romeo 159 Sportwagonnal</span> (<span class="font-mono text-amber-300">NOU-169</span>)! Kerüld ki az akadályokat, gyűjts arany érméket és benzineskannákat!
+            </p>
+
+            <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-4 w-full max-w-xs mb-6 text-left text-xs sm:text-sm text-slate-300 space-y-2 shadow-inner">
+                <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-600 text-white font-mono font-bold">◀ / ▶</span>
+                    <span>vagy <span class="text-white font-mono font-bold">A / D</span> billentyű</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-600 text-white font-semibold">Érintés</span>
+                    <span>Alsó gombok vagy ujjhúzás</span>
+                </div>
+            </div>
+
+            <button id="btn-start" type="button" class="game-btn relative z-50 pointer-events-auto w-full max-w-xs py-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-game text-2xl font-bold tracking-wider shadow-xl border-b-4 border-orange-700 cursor-pointer">
+                START
+            </button>
+        </div>
+
+        <!-- JÁTÉK VÉGE KÉPERNYŐ -->
+        <div id="screen-gameover" class="hidden absolute inset-0 z-40 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center pointer-events-auto">
+            <div id="gameover-icon" class="mb-3 text-6xl">💥</div>
+            <h2 id="gameover-title" class="font-game text-4xl font-bold text-red-500 tracking-wide mb-1">JÁTÉK VÉGE</h2>
+            <p id="gameover-reason" class="text-slate-300 text-sm mb-6">Ütköztél az autópályán.</p>
+
+            <div class="w-full max-w-xs bg-slate-900/95 border border-slate-700 rounded-2xl p-5 mb-6 space-y-3 shadow-xl">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                    <span class="text-slate-400 text-sm">Pontszám:</span>
+                    <span id="final-score" class="font-game text-2xl font-bold text-white">0</span>
+                </div>
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                    <span class="text-slate-400 text-sm">Érmék:</span>
+                    <span id="final-coins" class="font-game text-xl font-bold text-amber-400">0</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-slate-400 text-sm">Legjobb rekord:</span>
+                    <span id="final-highscore" class="font-game text-xl font-bold text-emerald-400">0</span>
+                </div>
+                <div id="new-record-badge" class="hidden pt-1">
+                    <span class="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400 text-amber-300 text-xs font-bold tracking-wider uppercase">
+                        🎉 Új Rekord!
+                    </span>
+                </div>
+            </div>
+
+            <button id="btn-restart" type="button" class="game-btn relative z-50 pointer-events-auto w-full max-w-xs py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-game text-xl font-bold tracking-wider shadow-xl border-b-4 border-emerald-700 cursor-pointer">
+                ÚJRA
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // --- Univerzális lekerekített téglalap segédfüggvény (ctx.roundRect() helyett) ---
+            function drawRoundRect(ctx, x, y, w, h, r, fill, stroke) {
+                var radius = Math.min(r, w / 2, h / 2);
+                ctx.beginPath();
+                ctx.moveTo(x + radius, y);
+                ctx.lineTo(x + w - radius, y);
+                ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+                ctx.lineTo(x + w, y + h - radius);
+                ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+                ctx.lineTo(x + radius, y + h);
+                ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+                ctx.lineTo(x, y + radius);
+                ctx.quadraticCurveTo(x, y, x + radius, y);
+                ctx.closePath();
+                if (fill) ctx.fill();
+                if (stroke) ctx.stroke();
+            }
+
+            // --- Biztonságos localStorage kezelés ---
+            var STORAGE_KEY = 'villam_alfa_highscore_v2';
+            function loadHighScore() {
+                try {
+                    var val = window.localStorage.getItem(STORAGE_KEY);
+                    var num = parseInt(val || '0', 10);
+                    return isNaN(num) ? 0 : num;
+                } catch (e) {
+                    return 0;
+                }
+            }
+
+            function saveHighScore(val) {
+                try {
+                    window.localStorage.setItem(STORAGE_KEY, String(val));
+                } catch (e) {
+                    // Tárolási hiba esetén csendben folytatjuk
+                }
+            }
+
+            // --- Biztonságos Web Audio API hangmotor ---
+            function SoundEngine() {
+                this.ctx = null;
+                this.enabled = true;
+                this.engineOsc = null;
+                this.engineGain = null;
+            }
+
+            SoundEngine.prototype.init = function () {
+                try {
+                    if (!this.ctx) {
+                        var AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (AudioCtx) {
+                            this.ctx = new AudioCtx();
+                        }
+                    }
+                    if (this.ctx && this.ctx.state === 'suspended') {
+                        var res = this.ctx.resume();
+                        if (res && typeof res.catch === 'function') {
+                            res.catch(function () {});
+                        }
+                    }
+                } catch (e) {}
+            };
+
+            SoundEngine.prototype.toggle = function () {
+                this.enabled = !this.enabled;
+                if (!this.enabled) {
+                    this.stopEngine();
+                }
+                return this.enabled;
+            };
+
+            SoundEngine.prototype.startEngine = function () {
+                if (!this.enabled || !this.ctx) return;
+                this.stopEngine();
+                try {
+                    this.engineOsc = this.ctx.createOscillator();
+                    this.engineGain = this.ctx.createGain();
+                    var filter = this.ctx.createBiquadFilter();
+
+                    this.engineOsc.type = 'sawtooth';
+                    this.engineOsc.frequency.value = 54;
+                    filter.type = 'lowpass';
+                    filter.frequency.value = 175;
+                    this.engineGain.gain.value = 0.03;
+
+                    this.engineOsc.connect(filter);
+                    filter.connect(this.engineGain);
+                    this.engineGain.connect(this.ctx.destination);
+                    this.engineOsc.start();
+                } catch (e) {
+                    this.engineOsc = null;
+                }
+            };
+
+            SoundEngine.prototype.updateEngine = function (speedRatio) {
+                try {
+                    if (this.engineOsc && this.enabled && this.ctx) {
+                        var freq = 52 + speedRatio * 72;
+                        this.engineOsc.frequency.setTargetAtTime(freq, this.ctx.currentTime, 0.1);
+                    }
+                } catch (e) {}
+            };
+
+            SoundEngine.prototype.stopEngine = function () {
+                try {
+                    if (this.engineOsc) {
+                        this.engineOsc.stop();
+                        this.engineOsc.disconnect();
+                    }
+                } catch (e) {}
+                this.engineOsc = null;
+            };
+
+            SoundEngine.prototype.playTone = function (type, startFreq, endFreq, duration, volume) {
+                if (!this.enabled || !this.ctx) return;
+                try {
+                    var osc = this.ctx.createOscillator();
+                    var gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(startFreq, this.ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(endFreq, this.ctx.currentTime + duration);
+                    gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch (e) {}
+            };
+
+            SoundEngine.prototype.playCoin = function () {
+                this.playTone('sine', 880, 1320, 0.16, 0.11);
+            };
+
+            SoundEngine.prototype.playFuel = function () {
+                this.playTone('triangle', 440, 680, 0.22, 0.13);
+            };
+
+            SoundEngine.prototype.playCrash = function () {
+                this.stopEngine();
+                this.playTone('sawtooth', 145, 28, 0.42, 0.22);
+            };
+
+            // --- DOM elemek ---
+            var canvas = document.getElementById('gameCanvas');
+            var ctx = canvas.getContext('2d');
+            var sound = new SoundEngine();
+
+            var hudScore = document.getElementById('hud-score');
+            var hudHighScore = document.getElementById('hud-highscore');
+            var hudFuel = document.getElementById('hud-fuel');
+            var hudSpeed = document.getElementById('hud-speed');
+            var screenStart = document.getElementById('screen-start');
+            var screenGameOver = document.getElementById('screen-gameover');
+            var finalScore = document.getElementById('final-score');
+            var finalCoins = document.getElementById('final-coins');
+            var finalHighScore = document.getElementById('final-highscore');
+            var newRecordBadge = document.getElementById('new-record-badge');
+            var gameOverTitle = document.getElementById('gameover-title');
+            var gameOverReason = document.getElementById('gameover-reason');
+            var gameOverIcon = document.getElementById('gameover-icon');
+            var soundIcon = document.getElementById('sound-icon');
+
+            var btnStart = document.getElementById('btn-start');
+            var btnRestart = document.getElementById('btn-restart');
+            var btnSound = document.getElementById('btn-sound');
+            var btnLeft = document.getElementById('btn-left');
+            var btnRight = document.getElementById('btn-right');
+
+            // --- Játékállapot ---
+            var highScore = loadHighScore();
+            hudHighScore.textContent = highScore;
+
+            var gameState = 'START'; // START | PLAYING | GAMEOVER
+            var isStarting = false;
+            var animationId = null;
+            var lastTime = 0;
+
+            var LANE_COUNT = 3;
+            var roadMargin = 28;
+            var roadWidth = 0;
+            var laneWidth = 0;
+            var roadOffset = 0;
+
+            var score = 0;
+            var coinsCollected = 0;
+            var fuel = 100;
+            var baseSpeed = 320;
+            var currentSpeed = 320;
+            var maxSpeed = 800;
+            var spawnTimer = 0.7;
+            var itemSpawnTimer = 1.1;
+
+            var player = {
+                lane: 1,
+                x: 0,
+                y: 0,
+                width: 48,
+                height: 100,
+                targetX: 0,
+                tilt: 0
+            };
+
+            var obstacles = [];
+            var items = [];
+            var particles = [];
+
+            function getLaneCenter(laneIndex) {
+                return roadMargin + laneWidth * laneIndex + laneWidth / 2;
+            }
+
+            function resizeCanvas() {
+                var container = canvas.parentElement;
+                var rect = container.getBoundingClientRect();
+                canvas.width = Math.max(280, Math.floor(rect.width));
+                canvas.height = Math.max(400, Math.floor(rect.height));
+
+                roadMargin = Math.max(24, canvas.width * 0.1);
+                roadWidth = canvas.width - roadMargin * 2;
+                laneWidth = roadWidth / LANE_COUNT;
+
+                player.y = canvas.height - 145;
+                player.targetX = getLaneCenter(player.lane);
+                if (gameState !== 'PLAYING') {
+                    player.x = player.targetX;
+                }
+            }
+
+            function moveLeft() {
+                if (gameState !== 'PLAYING') return;
+                if (player.lane > 0) {
+                    player.lane--;
+                    player.targetX = getLaneCenter(player.lane);
+                }
+            }
+
+            function moveRight() {
+                if (gameState !== 'PLAYING') return;
+                if (player.lane < LANE_COUNT - 1) {
+                    player.lane++;
+                    player.targetX = getLaneCenter(player.lane);
+                }
+            }
+
+            // --- Játék indítása (duplikált indítás elleni védelemmel) ---
+            function startGame() {
+                if (gameState === 'PLAYING' || isStarting) return;
+                isStarting = true;
+
+                try {
+                    sound.init();
+                } catch (e) {}
+
+                resizeCanvas();
+
+                gameState = 'PLAYING';
+                score = 0;
+                coinsCollected = 0;
+                fuel = 100;
+                currentSpeed = baseSpeed;
+                spawnTimer = 0.65;
+                itemSpawnTimer = 1.0;
+
+                player.lane = 1;
+                player.x = getLaneCenter(1);
+                player.targetX = player.x;
+                player.tilt = 0;
+
+                obstacles = [];
+                items = [];
+                particles = [];
+
+                hudScore.textContent = '0';
+                hudFuel.style.width = '100%';
+                hudSpeed.textContent = '60';
+
+                screenStart.classList.add('hidden');
+                screenGameOver.classList.add('hidden');
+
+                try {
+                    sound.startEngine();
+                } catch (e) {}
+
+                if (animationId) {
+                    cancelAnimationFrame(animationId);
+                    animationId = null;
+                }
+
+                lastTime = performance.now();
+                isStarting = false;
+                animationId = requestAnimationFrame(gameLoop);
+            }
+
+            function triggerGameOver(reasonType) {
+                if (gameState === 'GAMEOVER') return;
+                gameState = 'GAMEOVER';
+                sound.playCrash();
+
+                var finalScoreInt = Math.floor(score);
+                var isNewRecord = false;
+                if (finalScoreInt > highScore) {
+                    highScore = finalScoreInt;
+                    saveHighScore(highScore);
+                    hudHighScore.textContent = highScore;
+                    isNewRecord = true;
+                }
+
+                if (reasonType === 'FUEL') {
+                    gameOverIcon.textContent = '⛽';
+                    gameOverTitle.textContent = 'JÁTÉK VÉGE';
+                    gameOverTitle.className = 'font-game text-4xl font-bold text-amber-400 tracking-wide mb-1';
+                    gameOverReason.textContent = 'Kifogyott az üzemanyag a tankból!';
+                } else {
+                    gameOverIcon.textContent = '💥';
+                    gameOverTitle.textContent = 'JÁTÉK VÉGE';
+                    gameOverTitle.className = 'font-game text-4xl font-bold text-red-500 tracking-wide mb-1';
+                    gameOverReason.textContent = 'Ütközés történt az autópályán.';
+                    createExplosion(player.x, player.y, '#ef4444', 24);
+                }
+
+                finalScore.textContent = finalScoreInt;
+                finalCoins.textContent = coinsCollected;
+                finalHighScore.textContent = highScore;
+
+                if (isNewRecord) {
+                    newRecordBadge.classList.remove('hidden');
+                } else {
+                    newRecordBadge.classList.add('hidden');
+                }
+
+                screenGameOver.classList.remove('hidden');
+            }
+
+            // --- Akadály és tárgy generálás ---
+            function spawnObstacle() {
+                var lane = Math.floor(Math.random() * LANE_COUNT);
+                var tooClose = obstacles.some(function (o) {
+                    return o.lane === lane && o.y < 190;
+                });
+                if (tooClose) return;
+
+                var types = ['car', 'car', 'van', 'cone'];
+                var type = types[Math.floor(Math.random() * types.length)];
+                var colors = ['#3b82f6', '#dc2626', '#8b5cf6', '#eab308', '#0ea5e9', '#14b8a6'];
+
+                var width = Math.min(laneWidth * 0.56, 56);
+                var height = 84;
+                var speedFactor = 0.52;
+                var color = colors[Math.floor(Math.random() * colors.length)];
+
+                if (type === 'van') {
+                    width = Math.min(laneWidth * 0.62, 64);
+                    height = 112;
+                    speedFactor = 0.42;
+                    color = '#cbd5e1';
+                } else if (type === 'cone') {
+                    width = 34;
+                    height = 34;
+                    speedFactor = 1.0;
+                    color = '#f97316';
+                }
+
+                obstacles.push({
+                    type: type,
+                    lane: lane,
+                    x: getLaneCenter(lane),
+                    y: -height - 20,
+                    width: width,
+                    height: height,
+                    speedFactor: speedFactor,
+                    color: color
+                });
+            }
+
+            function spawnItem() {
+                var lane = Math.floor(Math.random() * LANE_COUNT);
+                var blocked = obstacles.some(function (o) {
+                    return o.lane === lane && o.y < 130;
+                });
+                if (blocked) return;
+
+                var fuelChance = fuel < 45 ? 0.45 : 0.2;
+                var type = Math.random() < fuelChance ? 'fuel' : 'coin';
+
+                items.push({
+                    type: type,
+                    lane: lane,
+                    x: getLaneCenter(lane),
+                    y: -40,
+                    radius: 17,
+                    pulse: 0
+                });
+            }
+
+            function createExplosion(x, y, color, count) {
+                for (var i = 0; i < count; i++) {
+                    var angle = Math.random() * Math.PI * 2;
+                    var speed = 50 + Math.random() * 170;
+                    particles.push({
+                        x: x,
+                        y: y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        life: 0.35 + Math.random() * 0.4,
+                        maxLife: 0.75,
+                        size: 3 + Math.random() * 4.5,
+                        color: color
+                    });
+                }
+            }
+
+            // --- Fő ciklus ---
+            function gameLoop(timestamp) {
+                var dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+                lastTime = timestamp;
+
+                if (gameState === 'PLAYING') {
+                    update(dt);
+                } else {
+                    updateParticles(dt);
+                }
+
+                draw();
+
+                if (gameState === 'PLAYING' || particles.length > 0) {
+                    animationId = requestAnimationFrame(gameLoop);
+                } else {
+                    animationId = null;
+                }
+            }
+
+            function updateParticles(dt) {
+                for (var i = particles.length - 1; i >= 0; i--) {
+                    var p = particles[i];
+                    p.x += p.vx * dt;
+                    p.y += p.vy * dt;
+                    p.life -= dt;
+                    if (p.life <= 0) {
+                        particles.splice(i, 1);
+                    }
+                }
+            }
+
+            function update(dt) {
+                currentSpeed = Math.min(maxSpeed, currentSpeed + dt * 9);
+                var speedRatio = (currentSpeed - baseSpeed) / (maxSpeed - baseSpeed);
+                sound.updateEngine(speedRatio);
+
+                roadOffset = (roadOffset + currentSpeed * dt) % 80;
+
+                score += dt * (currentSpeed / 30);
+                fuel = Math.max(0, fuel - dt * (3.1 + speedRatio * 2.4));
+
+                hudScore.textContent = Math.floor(score);
+                hudFuel.style.width = fuel.toFixed(1) + '%';
+                hudSpeed.textContent = Math.round(60 + speedRatio * 140);
+
+                if (fuel <= 0) {
+                    triggerGameOver('FUEL');
+                    return;
+                }
+
+                var dx = player.targetX - player.x;
+                player.x += dx * Math.min(1, dt * 16);
+                player.tilt = Math.max(-0.22, Math.min(0.22, dx * 0.007));
+
+                spawnTimer -= dt;
+                if (spawnTimer <= 0) {
+                    spawnObstacle();
+                    spawnTimer = Math.max(0.58, 1.35 - speedRatio * 0.65);
+                }
+
+                itemSpawnTimer -= dt;
+                if (itemSpawnTimer <= 0) {
+                    spawnItem();
+                    itemSpawnTimer = 1.25 + Math.random() * 0.85;
+                }
+
+                var pHitW = player.width * 0.72;
+                var pHitH = player.height * 0.78;
+
+                for (var i = obstacles.length - 1; i >= 0; i--) {
+                    var o = obstacles[i];
+                    o.y += currentSpeed * o.speedFactor * dt;
+
+                    if (
+                        Math.abs(player.x - o.x) < (pHitW + o.width * 0.78) / 2 &&
+                        Math.abs(player.y - o.y) < (pHitH + o.height * 0.78) / 2
+                    ) {
+                        triggerGameOver('CRASH');
+                        return;
+                    }
+
+                    if (o.y > canvas.height + 140) {
+                        obstacles.splice(i, 1);
+                    }
+                }
+
+                for (var j = items.length - 1; j >= 0; j--) {
+                    var item = items[j];
+                    item.y += currentSpeed * 0.9 * dt;
+                    item.pulse += dt * 6;
+
+                    var dist = Math.hypot(player.x - item.x, player.y - item.y);
+                    if (dist < item.radius + player.width * 0.6) {
+                        if (item.type === 'coin') {
+                            coinsCollected++;
+                            score += 50;
+                            sound.playCoin();
+                            createExplosion(item.x, item.y, '#fbbf24', 10);
+                        } else {
+                            fuel = Math.min(100, fuel + 34);
+                            score += 20;
+                            sound.playFuel();
+                            createExplosion(item.x, item.y, '#ef4444', 12);
+                        }
+                        items.splice(j, 1);
+                        continue;
+                    }
+
+                    if (item.y > canvas.height + 60) {
+                        items.splice(j, 1);
+                    }
+                }
+
+                updateParticles(dt);
+            }
+
+            // --- Kirajzolás ---
+            function draw() {
+                var w = canvas.width;
+                var h = canvas.height;
+
+                // Sötét grafit útpadka / fűszegély
+                ctx.fillStyle = '#1e293b';
+                ctx.fillRect(0, 0, w, h);
+
+                // Piros-fehér rázókő a padkán
+                var stripeH = 40;
+                for (var y = -stripeH + (roadOffset % (stripeH * 2)); y < h + stripeH; y += stripeH) {
+                    var isRed = Math.floor((y - roadOffset) / stripeH) % 2 === 0;
+                    ctx.fillStyle = isRed ? '#b91c1c' : '#e2e8f0';
+                    ctx.fillRect(roadMargin - 8, y, 8, stripeH);
+                    ctx.fillRect(w - roadMargin, y, 8, stripeH);
+                }
+
+                // 3 sávos aszfaltút
+                ctx.fillStyle = '#334155';
+                ctx.fillRect(roadMargin, 0, roadWidth, h);
+
+                // Fehér szélső vonalak
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillRect(roadMargin + 2, 0, 4, h);
+                ctx.fillRect(w - roadMargin - 6, 0, 4, h);
+
+                // Szaggatott felezővonalak
+                ctx.fillStyle = '#cbd5e1';
+                for (var lane = 1; lane < LANE_COUNT; lane++) {
+                    var lx = roadMargin + laneWidth * lane - 3;
+                    for (var ly = -80 + roadOffset; ly < h + 80; ly += 80) {
+                        ctx.fillRect(lx, ly, 6, 42);
+                    }
+                }
+
+                // Gyűjthető tárgyak
+                for (var i = 0; i < items.length; i++) {
+                    var item = items[i];
+                    ctx.save();
+                    ctx.translate(item.x, item.y);
+                    var scale = 1 + Math.sin(item.pulse) * 0.08;
+                    ctx.scale(scale, scale);
+
+                    if (item.type === 'coin') {
+                        ctx.beginPath();
+                        ctx.arc(0, 0, 15, 0, Math.PI * 2);
+                        ctx.fillStyle = '#fbbf24';
+                        ctx.fill();
+                        ctx.lineWidth = 3;
+                        ctx.strokeStyle = '#d97706';
+                        ctx.stroke();
+
+                        ctx.fillStyle = '#78350f';
+                        ctx.font = 'bold 14px sans-serif';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText('$', 0, 1);
+                    } else {
+                        // Piros benzineskanna
+                        ctx.fillStyle = '#dc2626';
+                        ctx.strokeStyle = '#991b1b';
+                        ctx.lineWidth = 2;
+                        drawRoundRect(ctx, -13, -15, 26, 30, 5, true, true);
+                        ctx.fillStyle = '#fca5a5';
+                        drawRoundRect(ctx, -8, -11, 16, 4, 2, true, false);
+                        ctx.fillStyle = '#ffffff';
+                        ctx.font = 'bold 13px sans-serif';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText('⛽', 0, 3);
+                    }
+                    ctx.restore();
+                }
+
+                // Akadályok
+                for (var j = 0; j < obstacles.length; j++) {
+                    var o = obstacles[j];
+                    ctx.save();
+                    ctx.translate(o.x, o.y);
+
+                    if (o.type === 'cone') {
+                        ctx.beginPath();
+                        ctx.arc(0, 0, 16, 0, Math.PI * 2);
+                        ctx.fillStyle = '#f97316';
+                        ctx.fill();
+                        ctx.beginPath();
+                        ctx.arc(0, 0, 9, 0, Math.PI * 2);
+                        ctx.fillStyle = '#f8fafc';
+                        ctx.fill();
+                        ctx.beginPath();
+                        ctx.arc(0, 0, 4, 0, Math.PI * 2);
+                        ctx.fillStyle = '#ea580c';
+                        ctx.fill();
+                    } else {
+                        // Árnyék
+                        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+                        drawRoundRect(ctx, -o.width / 2 + 4, -o.height / 2 + 6, o.width, o.height, 10, true, false);
+
+                        // Karosszéria
+                        ctx.fillStyle = o.color;
+                        drawRoundRect(ctx, -o.width / 2, -o.height / 2, o.width, o.height, 10, true, false);
+
+                        // Szélvédők
+                        ctx.fillStyle = '#0f172a';
+                        drawRoundRect(ctx, -o.width / 2 + 6, -o.height / 2 + 16, o.width - 12, 18, 4, true, false);
+                        drawRoundRect(ctx, -o.width / 2 + 6, o.height / 2 - 22, o.width - 12, 12, 3, true, false);
+
+                        // Hátsó lámpák
+                        ctx.fillStyle = '#ef4444';
+                        ctx.fillRect(-o.width / 2 + 5, o.height / 2 - 5, 10, 4);
+                        ctx.fillRect(o.width / 2 - 15, o.height / 2 - 5, 10, 4);
+                    }
+                    ctx.restore();
+                }
+
+                // Játékos autója: Alfa Romeo 159 Sportwagon
+                drawAlfa159(player.x, player.y, player.tilt);
+
+                // Részecskék
+                for (var k = 0; k < particles.length; k++) {
+                    var p = particles[k];
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+
+            // Részletes felülnézeti Alfa Romeo 159 Sportwagon (NOU-169)
+            function drawAlfa159(x, y, tilt) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.rotate(tilt);
+
+                var w = player.width;
+                var h = player.height;
+
+                // Fényszóró fénycsóva
+                var beam = ctx.createLinearGradient(0, -h / 2, 0, -h / 2 - 115);
+                beam.addColorStop(0, 'rgba(254, 249, 195, 0.38)');
+                beam.addColorStop(1, 'rgba(254, 249, 195, 0)');
+                ctx.fillStyle = beam;
+                ctx.beginPath();
+                ctx.moveTo(-w * 0.44, -h / 2 + 4);
+                ctx.lineTo(w * 0.44, -h / 2 + 4);
+                ctx.lineTo(w * 1.1, -h / 2 - 115);
+                ctx.lineTo(-w * 1.1, -h / 2 - 115);
+                ctx.closePath();
+                ctx.fill();
+
+                // Árnyék az aszfalton
+                ctx.fillStyle = 'rgba(0,0,0,0.45)';
+                drawRoundRect(ctx, -w / 2 + 4, -h / 2 + 6, w, h, 10, true, false);
+
+                // 4 könnyűfém kerék
+                var wheelPositions = [
+                    [-w / 2 - 3, -h / 2 + 14],
+                    [w / 2 - 3, -h / 2 + 14],
+                    [-w / 2 - 3, h / 2 - 32],
+                    [w / 2 - 3, h / 2 - 32]
+                ];
+                for (var i = 0; i < wheelPositions.length; i++) {
+                    var wx = wheelPositions[i][0];
+                    var wy = wheelPositions[i][1];
+                    ctx.fillStyle = '#0f172a';
+                    drawRoundRect(ctx, wx, wy, 6, 18, 2, true, false);
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.fillRect(wx + 2, wy + 3, 2, 12);
+                }
+
+                // Metál szürkésbarna/bronz karosszéria (#6b685e alap, árnyékolással és fénycsíkokkal)
+                var bodyGrad = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
+                bodyGrad.addColorStop(0, '#504e46');
+                bodyGrad.addColorStop(0.25, '#868276');
+                bodyGrad.addColorStop(0.5, '#6b685e');
+                bodyGrad.addColorStop(0.75, '#8f8b7f');
+                bodyGrad.addColorStop(1, '#47453e');
+                ctx.fillStyle = bodyGrad;
+                drawRoundRect(ctx, -w / 2, -h / 2, w, h, 11, true, false);
+
+                ctx.strokeStyle = '#383630';
+                ctx.lineWidth = 1.5;
+                drawRoundRect(ctx, -w / 2, -h / 2, w, h, 11, false, true);
+
+                // V-alakú motorháztető él
+                ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(-w * 0.36, -h / 2 + 25);
+                ctx.lineTo(-w * 0.13, -h / 2 + 2);
+                ctx.moveTo(w * 0.36, -h / 2 + 25);
+                ctx.lineTo(w * 0.13, -h / 2 + 2);
+                ctx.stroke();
+
+                // Jellegzetes Alfa Scudetto pajzs hűtőrács
+                ctx.fillStyle = '#1e293b';
+                ctx.beginPath();
+                ctx.moveTo(-7, -h / 2);
+                ctx.lineTo(7, -h / 2);
+                ctx.lineTo(4, -h / 2 + 7);
+                ctx.lineTo(0, -h / 2 + 10);
+                ctx.lineTo(-4, -h / 2 + 7);
+                ctx.closePath();
+                ctx.fill();
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+
+                // Elöl tripla kerek fényszórók
+                var frontLights = [-19, -14.5, -10, 10, 14.5, 19];
+                ctx.fillStyle = '#fef9c3';
+                for (var f = 0; f < frontLights.length; f++) {
+                    ctx.beginPath();
+                    ctx.arc(frontLights[f], -h / 2 + 3.5, 2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Külső tükrök
+                ctx.fillStyle = '#6b685e';
+                drawRoundRect(ctx, -w / 2 - 6, -h / 2 + 28, 7, 5, 2, true, false);
+                drawRoundRect(ctx, w / 2 - 1, -h / 2 + 28, 7, 5, 2, true, false);
+
+                // Első szélvédő
+                ctx.fillStyle = '#0f172a';
+                drawRoundRect(ctx, -w / 2 + 5, -h / 2 + 24, w - 10, 16, 4, true, false);
+                ctx.fillStyle = 'rgba(226,232,240,0.22)';
+                drawRoundRect(ctx, -w / 2 + 7, -h / 2 + 26, w - 22, 6, 2, true, false);
+
+                // Sportwagon kombi tető
+                ctx.fillStyle = '#757166';
+                drawRoundRect(ctx, -w / 2 + 6, -h / 2 + 38, w - 12, 43, 4, true, false);
+
+                // Ezüst tetősínek két oldalt
+                ctx.fillStyle = '#e2e8f0';
+                drawRoundRect(ctx, -w / 2 + 7, -h / 2 + 40, 2.6, 39, 1.3, true, false);
+                drawRoundRect(ctx, w / 2 - 9.6, -h / 2 + 40, 2.6, 39, 1.3, true, false);
+
+                // Hátsó kombi szélvédő
+                ctx.fillStyle = '#0f172a';
+                drawRoundRect(ctx, -w / 2 + 6, h / 2 - 18, w - 12, 10, 3, true, false);
+
+                // Pici zöld Quadrifoglio jelvény az első sárvédőnél
+                ctx.fillStyle = '#f8fafc';
+                ctx.beginPath();
+                ctx.moveTo(-w / 2 + 3.5, -h / 2 + 19);
+                ctx.lineTo(-w / 2 + 6.5, -h / 2 + 22.5);
+                ctx.lineTo(-w / 2 + 3.5, -h / 2 + 26);
+                ctx.lineTo(-w / 2 + 0.5, -h / 2 + 22.5);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = '#22c55e';
+                ctx.beginPath();
+                ctx.arc(-w / 2 + 3.5, -h / 2 + 22.5, 1.6, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Apró ezüst/fehér Biscione kígyó grafika a hátsó oldalsó részen
+                ctx.strokeStyle = 'rgba(248,250,252,0.9)';
+                ctx.lineWidth = 1.3;
+                ctx.beginPath();
+                ctx.moveTo(-w / 2 + 3.5, h / 2 - 34);
+                ctx.quadraticCurveTo(-w / 2 + 1.2, h / 2 - 29, -w / 2 + 4.4, h / 2 - 25);
+                ctx.quadraticCurveTo(-w / 2 + 1.4, h / 2 - 21, -w / 2 + 4, h / 2 - 18);
+                ctx.stroke();
+
+                // Hátul tripla kerek piros lámpák
+                var rearLights = [-18, -13.5, -9, 9, 13.5, 18];
+                ctx.fillStyle = '#ef4444';
+                for (var r = 0; r < rearLights.length; r++) {
+                    ctx.beginPath();
+                    ctx.arc(rearLights[r], h / 2 - 4, 2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Magyar rendszámtábla hátul: NOU-169 (kék EU csíkkal és H betűvel)
+                ctx.fillStyle = '#f8fafc';
+                drawRoundRect(ctx, -14, h / 2 - 10, 28, 8, 1.5, true, false);
+                ctx.fillStyle = '#1d4ed8';
+                ctx.fillRect(-14, h / 2 - 10, 4.5, 8);
+                ctx.fillStyle = '#f8fafc';
+                ctx.font = 'bold 4px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('H', -11.75, h / 2 - 5.2);
+                ctx.fillStyle = '#0f172a';
+                ctx.font = 'bold 4.8px sans-serif';
+                ctx.fillText('NOU-169', 2.2, h / 2 - 5.8);
+
+                ctx.restore();
+            }
+
+            // --- Eseménykezelők ---
+            btnStart.addEventListener('click', startGame);
+            btnRestart.addEventListener('click', startGame);
+
+            btnSound.addEventListener('click', function () {
+                sound.init();
+                var on = sound.toggle();
+                soundIcon.textContent = on ? '🔊' : '🔇';
+                if (on && gameState === 'PLAYING') {
+                    sound.startEngine();
+                }
+            });
+
+            btnLeft.addEventListener('click', function (e) {
+                e.preventDefault();
+                moveLeft();
+            });
+            btnRight.addEventListener('click', function (e) {
+                e.preventDefault();
+                moveRight();
+            });
+
+            // Billentyűzet irányítás
+            window.addEventListener('keydown', function (e) {
+                var key = e.key;
+                if (key === 'ArrowLeft' || key === 'a' || key === 'A') {
+                    e.preventDefault();
+                    moveLeft();
+                } else if (key === 'ArrowRight' || key === 'd' || key === 'D') {
+                    e.preventDefault();
+                    moveRight();
+                } else if ((key === 'Enter' || key === ' ') && gameState !== 'PLAYING') {
+                    e.preventDefault();
+                    startGame();
+                }
+            });
+
+            // Swipe gesztus irányítás a játékvásznon (min. 25px)
+            var touchStartX = null;
+            var touchStartY = null;
+            var SWIPE_MIN = 25;
+
+            canvas.addEventListener('touchstart', function (e) {
+                if (gameState !== 'PLAYING' || !e.touches || e.touches.length === 0) return;
+                touchStartX = e.touches[0].clientX;
+                touchStartY = e.touches[0].clientY;
+            }, { passive: true });
+
+            canvas.addEventListener('touchend', function (e) {
+                if (gameState !== 'PLAYING' || touchStartX === null || !e.changedTouches || e.changedTouches.length === 0) return;
+                var dx = e.changedTouches[0].clientX - touchStartX;
+                var dy = e.changedTouches[0].clientY - touchStartY;
+
+                if (Math.abs(dx) >= SWIPE_MIN && Math.abs(dx) > Math.abs(dy)) {
+                    if (dx > 0) {
+                        moveRight();
+                    } else {
+                        moveLeft();
+                    }
+                }
+                touchStartX = null;
+                touchStartY = null;
+            }, { passive: true });
+
+            window.addEventListener('resize', function () {
+                resizeCanvas();
+                draw();
+            });
+
+            // Első kirajzolás
+            resizeCanvas();
+            draw();
+        })();
+    </script>
+</body>
+</html>
